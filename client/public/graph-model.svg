@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430">
+  <rect width="1000" height="430" rx="24" fill="#f3f5ee"/>
+  <g stroke="#c7cec2" stroke-width="3" fill="none">
+    <path d="M168 215 C260 80 350 80 430 140"/><path d="M168 215 C270 345 350 350 430 290"/>
+    <path d="M570 140 C650 75 735 85 825 190"/><path d="M570 290 C665 355 760 340 825 240"/>
+    <path d="M430 140 C480 180 520 180 570 140"/><path d="M430 290 C480 250 520 250 570 290"/>
+  </g>
+  <g font-family="Inter,Arial,sans-serif" text-anchor="middle">
+    <g><circle cx="125" cy="215" r="58" fill="#14221e"/><text x="125" y="208" fill="#fff" font-size="19" font-weight="700">Rider</text><text x="125" y="232" fill="#aab8b0" font-size="13">me</text></g>
+    <g><circle cx="330" cy="100" r="58" fill="#dce8d5"/><text x="330" y="106" fill="#14221e" font-size="18" font-weight="700">Rider</text></g>
+    <g><circle cx="330" cy="330" r="58" fill="#dce8d5"/><text x="330" y="336" fill="#14221e" font-size="18" font-weight="700">Rider</text></g>
+    <g><rect x="420" y="92" width="130" height="96" rx="18" fill="#fff" stroke="#b9c5b8"/><text x="485" y="132" fill="#14221e" font-size="18" font-weight="700">Route</text><text x="485" y="157" fill="#65746b" font-size="13">ridden</text></g>
+    <g><rect x="420" y="242" width="130" height="96" rx="18" fill="#fff" stroke="#b9c5b8"/><text x="485" y="282" fill="#14221e" font-size="18" font-weight="700">Route</text><text x="485" y="307" fill="#65746b" font-size="13">candidate</text></g>
+    <g><circle cx="635" cy="100" r="58" fill="#e7d7bc"/><text x="635" y="106" fill="#14221e" font-size="18" font-weight="700">Segment</text></g>
+    <g><circle cx="635" cy="330" r="58" fill="#e7d7bc"/><text x="635" y="336" fill="#14221e" font-size="18" font-weight="700">Segment</text></g>
+    <g><rect x="800" y="170" width="130" height="90" rx="18" fill="#14221e"/><text x="865" y="207" fill="#fff" font-size="18" font-weight="700">Route</text><text x="865" y="232" fill="#aab8b0" font-size="13">recommended</text></g>
+    <g fill="#65746b" font-size="12" font-weight="700"><text x="225" y="145">FOLLOWS</text><text x="225" y="286">FOLLOWS</text><text x="390" y="168">RODE</text><text x="390" y="277">RODE</text><text x="590" y="69">HAS_SEGMENT</text><text x="595" y="369">HAS_SEGMENT</text></g>
+  </g>
+</svg>
