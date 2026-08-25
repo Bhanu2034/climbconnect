@@ -1,22 +1,54 @@
 # ClimbConnect 🚴
 
-A graph-powered cycling route discovery app built for the Wexa AI CognoDB take-home assignment.
+A graph-powered cycling route discovery application built for the **Wexa AI CognoDB take-home assignment**.
 
-> **Demo idea:** Instead of recommending routes from distance or tags alone, ClimbConnect walks the rider's social and riding graph: **you → riders you follow → routes they rode → segments those routes share → routes you have not ridden**.
+> **Core idea:** Instead of recommending routes from distance or tags alone, ClimbConnect walks the rider's social and riding graph:
+>
+> **you → riders you follow → routes they rode → shared segments → routes you have not ridden**
+
+## 🔗 Live Demo
+
+**https://climbconnect.onrender.com**
+
+The application is deployed as a Node/Express web service on Render and uses a managed CognoDB graph database as its data layer.
+
+---
 
 ## 1. Why a graph database?
 
-The interesting question in ClimbConnect is not "which routes are under 70 km?" It is:
+The interesting question in ClimbConnect is not:
 
-> **Which routes are connected to the climbs ridden by people I follow, but I haven't ridden yet?**
+> "Which routes are under 70 km?"
+
+It is:
+
+> **"Which routes are connected to the climbs ridden by people I follow, but I haven't ridden yet?"**
 
 That requires a multi-hop traversal across several relationship types:
 
-`Rider -FOLLOWS-> Rider -RODE-> Route -HAS_SEGMENT-> Segment <-HAS_SEGMENT- Route`
+```text
+Rider
+  └─ FOLLOWS → Rider
+                 └─ RODE → Route
+                            └─ HAS_SEGMENT → Segment
+                                                   ↑
+                                                   │ HAS_SEGMENT
+                                                   │
+                                                Route
+```
 
-A relational database can represent the same information, but this recommendation becomes a chain of joins across rider, follow, ride, route and segment tables, plus exclusion logic for routes already ridden. Graph traversal makes the relationship itself the primary model and keeps the query close to the business question.
+The main recommendation path is:
 
-This is exactly the kind of relationship-focused problem the assignment asks for: a thoughtful graph model, realistic seed data, a multi-hop query and a query that would be awkward in a relational schema.
+```text
+Rider → FOLLOWS → Rider → RODE → Route
+      → HAS_SEGMENT → Segment ← HAS_SEGMENT ← Route
+```
+
+A relational database can represent the same information, but this recommendation becomes a chain of joins across rider, follow, ride, route and segment tables, together with exclusion logic for routes already ridden. A graph traversal keeps the relationships themselves as the primary model and keeps the query close to the business question.
+
+This is exactly where a graph database earns its place: the useful information is in the **connections between entities**, not just in the entities themselves.
+
+---
 
 ## 2. Graph model
 
@@ -26,9 +58,9 @@ This is exactly the kind of relationship-focused problem the assignment asks for
 
 | Node | Important properties | Purpose |
 |---|---|---|
-| `Rider` | `id`, `name`, `city`, `level` | Person riding and following others |
-| `Route` | `id`, `name`, `distanceKm`, `elevationM`, `difficulty` | Rideable route |
-| `Segment` | `id`, `name`, `type`, `lengthKm`, `gradient` | Climb/sprint inside a route |
+| `Rider` | `id`, `name`, `city`, `level` | Person riding and following other riders |
+| `Route` | `id`, `name`, `distanceKm`, `elevationM`, `difficulty` | Rideable cycling route |
+| `Segment` | `id`, `name`, `type`, `lengthKm`, `gradient` | Climb or sprint contained in routes |
 | `Region` | `id`, `name`, `state`, `country` | Geographic grouping |
 
 ### Relationships
@@ -39,7 +71,11 @@ This is exactly the kind of relationship-focused problem the assignment asks for
 - `(Route)-[:IN_REGION]->(Region)`
 - `(Rider)-[:ACHIEVED {timeSeconds, date}]->(Segment)`
 
-## 3. The key graph query
+---
+
+## 3. Key graph query
+
+The core recommendation query follows people I follow, the routes they rode, the segments on those routes, and other routes containing those segments. It excludes routes I have already ridden.
 
 ```cypher
 MATCH (me:Rider {id: $riderId})
@@ -60,24 +96,82 @@ ORDER BY sharedSegments DESC
 LIMIT 6;
 ```
 
-This is intentionally parameterised and is executed through the official Neo4j JavaScript driver. No user input is concatenated into Cypher.
+This is a **multi-hop graph traversal** and is parameterised through the official Neo4j JavaScript driver. User input is passed as query parameters rather than concatenated into Cypher.
 
-## 4. Project structure
+---
+
+## 4. Screenshots
+
+### Dashboard — My Graph
+
+<p align="center">
+  <img src="./img/DashBoard.png" alt="ClimbConnect Dashboard" width="900">
+</p>
+
+The dashboard lets a rider select a profile and see routes ridden, segments covered, achievements, recent rides and graph-based route recommendations.
+
+### Routes
+
+<p align="center">
+  <img src="./img/Routes.png" alt="ClimbConnect Routes" width="900">
+</p>
+
+The Routes view provides route discovery, search/filtering and access to connected route and segment information.
+
+### Why Graph?
+
+<p align="center">
+  <img src="./img/WhyGraph.png" alt="ClimbConnect Why Graph" width="900">
+</p>
+
+The Why Graph page explains the graph model and the multi-hop traversal that powers the recommendation experience.
+
+---
+
+## 5. Project structure
 
 ```text
 climbconnect/
-├── client/                 # React + Vite UI
-│   ├── public/graph-model.svg
+├── client/                    # React + Vite UI
+│   ├── public/
+│   │   └── graph-model.svg
 │   └── src/
-├── server/                 # Express + Neo4j driver API
-│   ├── cypher/             # documented Cypher queries
-│   ├── scripts/seed.js     # realistic demo data
+├── docs/                      # Supporting documentation
+├── img/                       # UI screenshots used by README
+│   ├── DashBoard.png
+│   ├── Routes.png
+│   └── WhyGraph.png
+├── server/                    # Express + Neo4j driver API
+│   ├── cypher/                # Documented Cypher queries
+│   ├── scripts/
+│   │   └── seed.js            # Realistic demo data
 │   └── src/
 ├── .env.example
+├── .gitignore
+├── package.json
+├── render.yaml
 └── README.md
 ```
 
-## 5. Local setup
+---
+
+## 6. Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + Vite |
+| Backend | Node.js + Express |
+| Graph database | CognoDB |
+| Database protocol | Bolt |
+| Database driver | Official `neo4j-driver` |
+| Hosting | Render |
+| Data/query language | openCypher |
+
+CognoDB supports the official Neo4j drivers over Bolt, allowing the application to use the standard JavaScript driver.
+
+---
+
+## 7. Local setup
 
 ### Prerequisites
 
@@ -89,7 +183,7 @@ climbconnect/
 
 1. Sign up at `https://console.cognodb.com/signup`.
 2. Create a free **c0** instance and choose a region.
-3. Copy the generated password immediately. The assignment notes that it is shown once.
+3. Copy the generated password immediately because it is shown only once.
 4. Copy the `bolt+s://...` connection URI.
 
 ### Configure the server
@@ -109,7 +203,7 @@ COGNODB_PASSWORD=YOUR_PASSWORD
 CLIENT_ORIGIN=http://localhost:5173
 ```
 
-**Never commit `.env`.**
+**Never commit `.env` or any database password.**
 
 ### Install dependencies
 
@@ -123,8 +217,11 @@ npm run install:all
 Or separately:
 
 ```bash
-cd server && npm install
-cd ../client && npm install
+cd server
+npm install
+
+cd ../client
+npm install
 ```
 
 ### Seed the graph
@@ -136,7 +233,7 @@ cd server
 npm run seed
 ```
 
-The seed script clears the demo graph, creates constraints, loads regions/routes/segments/riders, then creates rides, follows and achievements. It is intentionally idempotent for this take-home demo because it starts from a clean graph.
+The seed script creates the demo graph, including regions, routes, segments, riders, follows, rides and achievements.
 
 ### Run the application
 
@@ -154,112 +251,229 @@ cd client
 npm run dev
 ```
 
-Open the Vite URL shown by the terminal, normally `http://localhost:5173`.
+Open the Vite URL shown by the terminal, normally:
 
-## 6. What the UI demonstrates
+```text
+http://localhost:5173
+```
 
-### My graph
+---
+
+## 8. What the UI demonstrates
+
+### My Graph
 
 - Choose a demo rider.
-- See routes ridden, segments covered and achievements.
-- Get graph recommendations based on followed riders and shared segments.
-- Inspect recent rides.
+- View routes ridden, segments covered and achievements.
+- See recent rides.
+- Get route recommendations generated from graph relationships.
 
 ### Routes
 
 - Search the route library.
 - Filter by difficulty.
-- Open a route to see its connected segments.
-- Click a segment to load its leaderboard through another graph query.
+- Open a route to see its connected segments and riders.
+- Open a segment to see its achievement leaderboard.
 
-### Why graph?
+### Why Graph?
 
 - Shows the graph model visually.
 - Explains the multi-hop recommendation path.
-- Displays the actual Cypher traversal used by the application.
+- Shows the actual Cypher traversal used by the application.
+- Demonstrates why the relationship structure is better represented as a graph.
 
-## 7. API
+---
+
+## 9. API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Health check |
-| `GET` | `/api/riders` | Rider selector + metadata |
-| `GET` | `/api/riders/:id/dashboard` | Profile, recent rides, graph recommendations |
+| `GET` | `/api/riders` | Rider selector and metadata |
+| `GET` | `/api/riders/:id/dashboard` | Profile, recent rides and graph recommendations |
 | `GET` | `/api/routes` | Route library |
-| `GET` | `/api/routes/:id` | Route + connected segments + riders |
+| `GET` | `/api/routes/:id` | Route, connected segments and riders |
 | `GET` | `/api/segments/:id/leaderboard` | Segment achievement leaderboard |
 | `GET` | `/api/stats` | Graph totals |
 
-## 8. Engineering choices
+### Production health check
 
-- **Express** keeps the API small and easy to walk through in an interview.
-- **Official `neo4j-driver`** is used because CognoDB speaks Bolt and supports the official Neo4j JavaScript driver.
-- **Parameterised Cypher** is used for all user-supplied IDs.
-- **Environment variables** hold URI/password; secrets are not in source control.
-- **Graceful API errors** return a clear 503-style message when graph operations fail.
-- **Connection pooling** is configured on the driver for a small production-like setup.
-- The same Express service can serve the built React app, making deployment straightforward.
+The deployed API health endpoint is:
 
-## 9. Production build
+**https://climbconnect.onrender.com/api/health**
+
+---
+
+## 10. Engineering choices
+
+- **Express** keeps the API small, readable and easy to explain in an interview.
+- **Official `neo4j-driver`** is used because CognoDB exposes Bolt connectivity compatible with the official Neo4j JavaScript driver.
+- **Parameterised Cypher** is used for user-supplied IDs and query parameters.
+- **Environment variables** hold the CognoDB URI, username and password.
+- **No secrets are committed** to source control.
+- **Graceful API error handling** returns a clear response when graph operations fail.
+- **Connection pooling** is configured on the Neo4j driver.
+- The Express service can serve the built React application, keeping deployment simple.
+
+### Neo4j integer normalization
+
+The backend normalizes Neo4j integer values into regular JavaScript numbers before returning API responses. This keeps values such as route counts, segment counts, achievements and distances directly renderable by React.
+
+---
+
+## 11. Production build
+
+Build the frontend:
 
 ```bash
 npm run build
+```
+
+Then start the production server:
+
+```bash
 npm start
 ```
 
-Before running `npm start`, ensure `server/.env` points at the live CognoDB instance. The Express server serves `client/dist` after the React build.
+The Express server serves the built React application from `client/dist`.
 
-## 10. Deployment plan
+---
 
-A simple submission path is a single Node web service. The repository includes a `render.yaml` for Render. Render supports Node/Express web services and lets you provide build/start commands and environment variables from the service settings.
+## 12. Deployment
 
-1. Push this repository to GitHub.
-2. In Render, create a **Web Service** from the GitHub repository.
-3. Use the repository root as the Root Directory.
-4. Build command: `npm install && npm run install:all && npm run build`.
-5. Start command: `npm start`.
-6. Add `COGNODB_URI`, `COGNODB_USER`, `COGNODB_PASSWORD`, and `CLIENT_ORIGIN` as environment variables.
-7. Set `CLIENT_ORIGIN` to the final deployed URL.
-8. Deploy and check `/api/health`.
-9. Run the seed command once against the live CognoDB instance before recording the demo. If your host provides a shell, run `npm run seed --prefix server`; otherwise seed locally using the same live CognoDB credentials before deployment.
-10. Keep the CognoDB instance running until the employer has reviewed the submission.
+The application is currently deployed on Render:
 
-The current Render documentation describes Web Services as the deployment target for Express APIs and supports configuring build/start commands and environment variables. urlRender Web Services documentationhttps://render.com/docs/web-services
+**Live demo: https://climbconnect.onrender.com**
 
-## 11. Screen recording script
+The repository includes `render.yaml` for the deployment configuration.
 
-Keep the recording around 2–3 minutes:
+### Render configuration
 
-1. Open **My graph** and select Ananya Rao.
-2. Point out the stats and explain that the recommendation cards are generated from graph traversal.
-3. Open one recommended route and click a segment to show its leaderboard.
-4. Open **Why graph?** and briefly explain the 5-hop path.
-5. Mention that the app uses CognoDB over Bolt through the official Neo4j driver and all Cypher parameters are passed separately.
-6. Finish by showing the GitHub repository and deployed URL.
+**Root directory**
 
-## 12. Assignment checklist
+```text
+.
+```
+
+**Build command**
+
+```bash
+npm install && npm run install:all && npm run build
+```
+
+**Start command**
+
+```bash
+npm start
+```
+
+### Environment variables
+
+Configure these in Render:
+
+```text
+COGNODB_URI
+COGNODB_USER
+COGNODB_PASSWORD
+CLIENT_ORIGIN
+```
+
+The CognoDB credentials are stored only as deployment environment variables and are not committed to GitHub.
+
+After deployment, verify:
+
+```text
+https://climbconnect.onrender.com/api/health
+```
+
+---
+
+## 13. Seed data
+
+The demo graph contains realistic cycling data across riders, routes, regions and segments.
+
+The seed process creates:
+
+- Riders
+- Routes
+- Cycling segments
+- Regions
+- Rider follow relationships
+- Rider route history
+- Segment achievements
+
+The application is intentionally small enough for the CognoDB free tier while still providing enough relationships to demonstrate meaningful graph traversals.
+
+---
+
+## 14. Screen recording script
+
+A short **2–3 minute** recording can demonstrate the complete application:
+
+1. Open **My Graph** and select Ananya Rao.
+2. Point out the dashboard statistics and recent rides.
+3. Show the graph-based recommendation cards.
+4. Open a recommended route and inspect its connected segments.
+5. Open a segment leaderboard.
+6. Open **Why Graph?** and explain the multi-hop path:
+   `Rider → FOLLOWS → Rider → RODE → Route → HAS_SEGMENT → Segment ← HAS_SEGMENT ← Route`.
+7. Briefly mention that the application uses CognoDB over Bolt through the official Neo4j JavaScript driver and parameterised Cypher.
+8. Finish by showing the GitHub repository and live demo.
+
+---
+
+## 15. Assignment checklist
 
 - [x] CognoDB-backed graph application
 - [x] Thoughtful labeled nodes and typed relationships
 - [x] Graph model diagram in README
-- [x] Realistic seed data + seed script
+- [x] Realistic seed data and seed script
 - [x] Multi-hop Cypher traversal
 - [x] Relationally awkward recommendation query
-- [x] Parameterised Cypher through official Neo4j driver
+- [x] Parameterised Cypher through the official Neo4j driver
 - [x] Functional web UI
 - [x] Loading, empty and error states
 - [x] Environment-based secrets
 - [x] Error handling for database failures
-- [x] Full source code + Cypher files
+- [x] Full source code and Cypher files
+- [x] UI screenshots
+- [x] Hosted application demo
 - [ ] GitHub repository URL
-- [ ] Hosted demo URL
 - [ ] Short screen recording
-- [ ] Final email to `hr@wexa.ai`
+- [ ] Final submission email
 
-## 13. Submission
+---
 
-The assignment asks for the GitHub repository URL and a hosted demo link if available, emailed to `hr@wexa.ai` with subject:
+## 16. Submission
 
-`CognoDB Assignment 2 – <Your Name>`
+### Live Demo
 
-Keep the CognoDB instance running until the review is complete.
+**https://climbconnect.onrender.com**
+
+### GitHub Repository
+
+Add the final GitHub repository URL here before submission:
+
+```text
+https://github.com/YOUR_USERNAME/climbconnect
+```
+
+The assignment asks for the GitHub repository URL and hosted demo link to be emailed to:
+
+```text
+hr@wexa.ai
+```
+
+with the subject:
+
+```text
+CognoDB Assignment 2 – <Your Name>
+```
+
+Keep the CognoDB instance running until the review is complete so the employer can test the live application.
+
+---
+
+## Built for the Wexa AI CognoDB Take-Home Assignment
+
+**ClimbConnect — Ride the Graph.**
